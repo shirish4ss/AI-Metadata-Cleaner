@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="230" viewBox="0 0 1200 230" role="img" aria-label="How AI Metadata Cleaner works: AI tool exports a file with hidden C2PA metadata, the cleaner removes it in FAST or DEEP mode, verifies the output is clean, and you upload without embedded AI metadata">
+  <g font-family="Segoe UI, Arial, Helvetica, sans-serif">
+    <rect x="20" y="40" width="250" height="140" rx="12" fill="#0f172a" stroke="#334155"/>
+    <text x="145" y="72" text-anchor="middle" font-size="15" font-weight="700" fill="#e2e8f0">1. AI tool exports a file</text>
+    <g font-size="11.5" font-weight="700">
+      <rect x="71" y="88" width="52" height="24" rx="12" fill="#ef444422" stroke="#ef4444" stroke-opacity="0.6"/>
+      <text x="97" y="104" text-anchor="middle" fill="#fca5a5">C2PA</text>
+      <rect x="129" y="88" width="44" height="24" rx="12" fill="#ef444422" stroke="#ef4444" stroke-opacity="0.6"/>
+      <text x="151" y="104" text-anchor="middle" fill="#fca5a5">XMP</text>
+      <rect x="179" y="88" width="44" height="24" rx="12" fill="#ef444422" stroke="#ef4444" stroke-opacity="0.6"/>
+      <text x="201" y="104" text-anchor="middle" fill="#fca5a5">EXIF</text>
+    </g>
+    <text x="145" y="140" text-anchor="middle" font-size="11.5" fill="#94a3b8">provenance + tool tags</text>
+    <text x="145" y="158" text-anchor="middle" font-size="11.5" fill="#94a3b8">embedded invisibly</text>
+
+    <line x1="272" y1="110" x2="306" y2="110" stroke="#7c8db5" stroke-width="3"/>
+    <polygon points="318,110 302,103 302,117" fill="#7c8db5"/>
+
+    <rect x="322" y="40" width="260" height="140" rx="12" fill="#0f172a" stroke="#334155"/>
+    <text x="452" y="72" text-anchor="middle" font-size="15" font-weight="700" fill="#e2e8f0">2. Clean it locally</text>
+    <g font-size="11.5" font-weight="700">
+      <rect x="340" y="88" width="106" height="24" rx="12" fill="#3b82f622" stroke="#60a5fa" stroke-opacity="0.7"/>
+      <text x="393" y="104" text-anchor="middle" fill="#93c5fd">FAST &#183; lossless</text>
+      <rect x="454" y="88" width="112" height="24" rx="12" fill="#8b5cf622" stroke="#a78bfa" stroke-opacity="0.7"/>
+      <text x="510" y="104" text-anchor="middle" fill="#c4b5fd">DEEP &#183; re-encode</text>
+    </g>
+    <text x="452" y="140" text-anchor="middle" font-size="11.5" fill="#94a3b8">every metadata track is</text>
+    <text x="452" y="158" text-anchor="middle" font-size="11.5" fill="#94a3b8">dropped from the file</text>
+
+    <line x1="584" y1="110" x2="618" y2="110" stroke="#7c8db5" stroke-width="3"/>
+    <polygon points="630,110 614,103 614,117" fill="#7c8db5"/>
+
+    <rect x="634" y="40" width="250" height="140" rx="12" fill="#0f172a" stroke="#334155"/>
+    <text x="759" y="72" text-anchor="middle" font-size="15" font-weight="700" fill="#e2e8f0">3. Output is verified</text>
+    <rect x="727" y="88" width="64" height="24" rx="12" fill="#22c55e22" stroke="#4ade80" stroke-opacity="0.8"/>
+    <path d="M737 100 l3.5 3.5 l6 -7" fill="none" stroke="#86efac" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="770" y="104" font-size="11.5" font-weight="700" fill="#86efac">CLEAN</text>
+    <text x="759" y="140" text-anchor="middle" font-size="11.5" fill="#94a3b8">the new file is re-scanned</text>
+    <text x="759" y="158" text-anchor="middle" font-size="11.5" fill="#94a3b8">before you see the result</text>
+
+    <line x1="886" y1="110" x2="920" y2="110" stroke="#7c8db5" stroke-width="3"/>
+    <polygon points="932,110 916,103 916,117" fill="#7c8db5"/>
+
+    <rect x="938" y="40" width="250" height="140" rx="12" fill="#0f172a" stroke="#334155"/>
+    <text x="1063" y="72" text-anchor="middle" font-size="15" font-weight="700" fill="#e2e8f0">4. Upload anywhere</text>
+    <text x="1063" y="104" text-anchor="middle" font-size="11.5" fill="#94a3b8">no embedded AI metadata</text>
+    <text x="1063" y="126" text-anchor="middle" font-size="11.5" fill="#94a3b8">Instagram &#183; Facebook</text>
+    <text x="1063" y="144" text-anchor="middle" font-size="11.5" fill="#94a3b8">YouTube &#183; Pinterest</text>
+    <text x="1063" y="162" text-anchor="middle" font-size="11.5" fill="#94a3b8">TikTok &#183; X &#183; anywhere</text>
+  </g>
+</svg>
