@@ -1,0 +1,4 @@
+# Only optional dependency: Pillow, needed to clean images (JPG/PNG/WEBP/GIF/BMP/TIFF).
+# Videos and audio need only FFmpeg, which is a program, not a pip package.
+# The Windows launcher installs this automatically on first run.
+pillow>=10.0
