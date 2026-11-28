@@ -1,0 +1,28 @@
+# files waiting to be cleaned / already cleaned (keep the folders, not the content)
+input/*
+!input/.gitkeep
+output/*
+!output/.gitkeep
+
+# local web ui temp files
+web_work/
+
+# smoke test working files
+tests/work/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# portable ffmpeg installs (some users drop the exes next to the script)
+ffmpeg.exe
+ffprobe.exe
+bin/
+ffmpeg/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

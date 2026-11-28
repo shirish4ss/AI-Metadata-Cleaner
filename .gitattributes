@@ -1,0 +1,22 @@
+# Normalize line endings: the repo stores LF, Windows users get CRLF where it matters
+* text=auto
+
+# Windows scripts and plain-text guides must check out with CRLF
+*.bat text eol=crlf
+*.txt text eol=crlf
+
+# Sources and docs
+*.py text
+*.md text
+*.svg text
+*.yml text
+*.gitignore text
+*.gitattributes text
+
+# Binaries (if ever added)
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.zip binary
