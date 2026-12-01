@@ -97,11 +97,11 @@ Cleaned files are written to `output/` as `yourfile_clean.mp4` (the originals ar
 
 ## How it works (for researchers and the curious)
 
-- **Detection** streams the raw file bytes looking for C2PA structures (`JUMBF`/`jumbf` boxes per ISO 19566-5, `urn:c2pa` URNs, `Content Credentials` strings), walks the top-level ISO-BMFF boxes of MP4/MOV files to count `uuid` boxes (where C2PA manifests live), reads container tags with `ffprobe` looking for AI tool names (Sora, Veo, Firefly, Runway, Kling, …), and reads image EXIF/XMP via Pillow. You can read the exact marker lists in [`ai_metadata_cleaner.py`](ai_metadata_cleaner.py) — everything is in one readable file.
+- **Detection** streams the raw file bytes looking for C2PA structures (`JUMBF`/`jumbf` boxes per ISO 19566-5, `urn:c2pa` URNs, `Content Credentials` strings) and any XMP packet (`x:xmpmeta` / `adobe:ns:meta/` — the main carrier for Content Credentials and AI tool names in images), walks the top-level ISO-BMFF boxes of MP4/MOV files to count `uuid` boxes (where C2PA manifests live), reads container tags with `ffprobe` looking for AI tool names (Sora, Veo, Firefly, Runway, Kling, …), and reads image EXIF/XMP via Pillow. You can read the exact marker lists in [`ai_metadata_cleaner.py`](ai_metadata_cleaner.py) — everything is in one readable file.
 - **FAST** uses `ffmpeg` stream-copy remuxing (`-c copy -map_metadata -1 -map_chapters -1 -sn -dn`): the video and audio bits are untouched (bit-identical, zero quality loss) while every metadata track, unknown box and provenance payload is dropped.
 - **DEEP** re-encodes with `libx264 -crf 17` and bit-exact flags, which also wipes any data steganographically hidden inside the pixel stream.
 - **Verification** re-runs the full detection scan on every output file — a file only reports `CLEAN` when it re-scans clean.
-- The repo includes an end-to-end [smoke test](tests/ci_smoke_test.py) that builds a sample video, injects a fake C2PA `uuid` box, confirms it is detected, FAST-cleans it, and asserts the output re-scans `CLEAN` with identical duration. It runs on Windows, macOS and Linux in [CI](.github/workflows/ci.yml).
+- The repo includes an end-to-end [smoke test](tests/ci_smoke_test.py) that builds a sample video, injects a fake C2PA `uuid` box, confirms it is detected, FAST-cleans it, and asserts the output re-scans `CLEAN` with identical duration. It also injects a pure XMP packet (no C2PA strings at all) into a JPEG and proves it is detected and removed. It runs on Windows, macOS and Linux in [CI](.github/workflows/ci.yml).
 
 Further reading: [C2PA specification](https://c2pa.org/specifications/) · [Content Credentials](https://contentcredentials.org/) · [JUMBF / ISO 19566-5](https://www.iso.org/standard/83037.html)
 
@@ -114,7 +114,15 @@ Further reading: [C2PA specification](https://c2pa.org/specifications/) · [Cont
 | Removes | C2PA boxes, uuid boxes, XMP, EXIF, all tags | everything FAST removes **+ data hidden inside the video stream** |
 | Use when | default choice — covers normal cases | a platform still tags the FAST output |
 
-**Honest limitation:** two different things can trigger an AI label — (a) hidden data inside the file (this tool removes it completely) and (b) the platform's **own AI detectors**, which analyse the visible content itself. No metadata tool on Earth can switch (b) off — which is exactly why paid cleaners only "sometimes work". If a realistic AI clip keeps getting tagged while its file scans `CLEAN`, it is the platform's own detector, not leftover metadata.
+**Honest limitation:** three different things can trigger an AI label, and only the first one lives inside the file:
+
+| Trigger | Where it lives | This tool? |
+|---|---|---|
+| (a) C2PA / Content Credentials, XMP, EXIF, tool tags | file metadata | ✅ removed completely and re-verified |
+| (b) an invisible watermark embedded in the pixels/audio — e.g. Google **SynthID**, present in every Veo / Imagen / Flow / Dream Screen export | the content data itself | ❌ not metadata: no metadata tool can touch it, and it is engineered to survive re-encoding |
+| (c) the platform's own AI classifiers — Meta and others label realistic-looking content even with zero metadata in the file | on the platform's servers | ❌ nothing in your file to strip |
+
+If a file scans `CLEAN` with `--check` but still gets labeled, it is (b) or (c) — the platform is judging the content itself, not the file. That is exactly why paid cleaners only "sometimes work", and this project will not pretend otherwise: it is a metadata cleaner, and it deliberately does not attempt to defeat in-pixel provenance watermarks or platform classifiers.
 
 ## FAQ
 
@@ -122,7 +130,7 @@ Further reading: [C2PA specification](https://c2pa.org/specifications/) · [Cont
 Yes — all of these embed C2PA / Content Credentials or XMP metadata, and that is exactly what this tool detects and removes, regardless of which tool made the file.
 
 **Will this 100% remove the "AI info" label?**
-It removes 100% of the embedded metadata, and that covers the normal case. Content flagged by the platform's own content analysis (realistic synthetic humans, voices) can still be labelled — see the honest limitation above. No tool can honestly promise more.
+It removes 100% of the embedded metadata, and that covers the normal case. Two things no file-level tool can control: Google **SynthID** watermarks burned into the pixels/audio of Veo / Imagen / Flow exports, and the platforms' own AI classifiers that judge the visible content. If your cleaned file scans `CLEAN` and is still labeled, one of those two is the reason — see the honest limitation above. No tool can honestly promise more.
 
 **Is my data uploaded anywhere?**
 No. The tool never makes a network request. The web UI is served from `127.0.0.1` (your own machine only). Compare that with paid cleaners, where your unreleased creative work passes through their servers.

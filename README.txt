@@ -90,15 +90,20 @@ Two different things trigger the "AI" label:
      -> this tool removes it. FAST covers the normal cases,
         DEEP covers everything.
 
-  b) the platform's OWN AI detection. For example Meta runs its
-     own models on realistic-looking content (synthetic people,
-     voices) and labels it even when the file contains zero
-     metadata.
+  b) things OUTSIDE the file:
+     - invisible watermarks burned into the pixels/audio itself,
+       for example Google SynthID. Every Veo / Imagen / Flow /
+       Dream Screen export carries it, YouTube reads it directly,
+       and it is built to survive re-encoding.
+     - the platform's OWN AI models. Meta runs classifiers on
+       realistic-looking content (synthetic people, voices) and
+       labels it even when the file contains zero metadata.
 
 No metadata tool in the world can switch (b) off - that is why
-even the paid cleaners only "sometimes work". If a realistic AI
-clip keeps getting tagged with no data left inside the file, it is
-the platform's own detector doing it, not hidden metadata.
+even the paid cleaners only "sometimes work". If a cleaned file
+scans CLEAN in option [5] but still gets tagged, the platform is
+judging the CONTENT itself, not the file - there is nothing left
+inside the file to remove.
 
 
 GOOD TO KNOW

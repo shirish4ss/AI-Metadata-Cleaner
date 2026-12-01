@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AI METADATA CLEANER v1.0
+AI METADATA CLEANER v1.1
 ========================
 Removes the hidden C2PA / "Content Credentials" data and other AI-related
 metadata that make Instagram, Facebook, YouTube and Pinterest show the
@@ -46,7 +46,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
-VERSION = "1.0"
+VERSION = "1.1"
 
 # Be safe on old Windows consoles that cannot print some characters.
 try:
@@ -68,9 +68,13 @@ ALL_EXT = VIDEO_EXT | AUDIO_EXT | IMAGE_EXT
 MP4_FAMILY = {".mp4", ".mov", ".m4v", ".m4a", ".3gp"}
 
 # C2PA / Content Credentials structures. Any hit means provenance data exists.
+# v1.1: any XMP packet also counts - XMP is the main carrier for Content
+# Credentials and AI tool names in images, and every XMP packet contains
+# these two wrapper strings.
 STRUCT_MARKERS = (b"JUMD", b"JUMBF", b"jumbf", b"urn:c2pa",
                   b"contentcredentials", b"content_credentials",
-                  b"Content Credentials")
+                  b"Content Credentials",
+                  b"x:xmpmeta", b"adobe:ns:meta/")
 # Weaker 4-byte markers: a single hit can be a random coincidence in a big
 # file, two or more hits means real C2PA data.
 SOFT_MARKERS = (b"c2pa", b"C2PA")

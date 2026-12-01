@@ -80,10 +80,20 @@ def make_dirty_video(path: Path):
 
 def make_dirty_image(path: Path):
     """JPEG with a fake XMP provenance payload."""
-    xmp = (b"<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF>"
+    xmp = (b"<x:xmpmeta xmlns:x='adobe:ns/meta/'><rdf:RDF>"
            b"<rdf:Description dc:title='urn:c2pa JUMBF c2pa test'/>"
            b"</rdf:RDF></x:xmpmeta>")
     im = Image.new("RGB", (64, 64), (120, 140, 255))
+    im.save(path, xmp=xmp)
+
+
+def make_xmp_only_image(path: Path):
+    """JPEG with an XMP packet that contains NO C2PA/AI words at all -
+    v1.1 detects any XMP packet, not only provenance-tagged ones."""
+    xmp = (b"<x:xmpmeta xmlns:x='adobe:ns/meta/'><rdf:RDF>"
+           b"<rdf:Description xmp:CreatorTool='some-editor'/>"
+           b"</rdf:RDF></x:xmpmeta>")
+    im = Image.new("RGB", (64, 64), (140, 200, 120))
     im.save(path, xmp=xmp)
 
 
@@ -105,6 +115,10 @@ def main():
         make_dirty_image(photo)
         assert status_of(photo) == "DIRTY", "fake C2PA XMP was NOT detected"
         print("[ok] fake C2PA XMP detected in sample image")
+        photo2 = samples / "photo2.jpg"
+        make_xmp_only_image(photo2)
+        assert status_of(photo2) == "DIRTY", "pure XMP packet was NOT detected"
+        print("[ok] pure XMP packet (no C2PA strings) detected in sample image")
     else:
         print("[skip] Pillow not installed - image part of the test skipped")
 
@@ -123,6 +137,10 @@ def main():
         assert p_clean.is_file(), "FAST output image missing:\n" + out
         assert status_of(p_clean) == "CLEAN", "FAST image still dirty"
         print("[ok] FAST clean: image re-scans CLEAN")
+        p2_clean = out_fast / "photo2_clean.jpg"
+        assert p2_clean.is_file(), "FAST output image 2 missing:\n" + out
+        assert status_of(p2_clean) == "CLEAN", "FAST image 2 still dirty"
+        print("[ok] FAST clean: pure-XMP image re-scans CLEAN")
 
     # ---- DEEP mode (re-encode path) --------------------------------------
     run_tool("--mode", "deep", "--input", samples, "--output", out_deep)
