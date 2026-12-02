@@ -55,13 +55,17 @@ Double-click START_WINDOWS.BAT and choose:
 
  [1] FAST clean   Put your files into the "input" folder first.
                    Takes seconds. Video is NOT re-encoded, so the
-                   quality is 100% identical. Removes C2PA boxes,
-                   uuid boxes, XMP, EXIF and all tags.
+                   quality is 100% identical (frames are bit-for-bit
+                   the same). Removes C2PA boxes, uuid boxes, XMP,
+                   EXIF, all tags, and the SEI data units (encoder
+                   fingerprints) inside the video stream.
 
  [2] DEEP clean   Full re-encode (H.264 CRF 17 - visually
                    identical, a bit larger sometimes). Also removes
-                   data hidden INSIDE the video stream. Use this
-                   when a platform still tags the FAST output.
+                   data hidden INSIDE the video stream. The final
+                   file contains no encoder fingerprints at all (no
+                   Lavc / x264 strings, no SEI). Use this when a
+                   platform still tags the FAST output.
                    Output is always .mp4 (best format for uploads).
 
  [3] Web page     Opens a drag & drop page in your browser.
@@ -73,8 +77,10 @@ Double-click START_WINDOWS.BAT and choose:
  [5] Check a file  Shows exactly what is hidden inside a file,
                    without changing it.
 
-Cleaned files appear in the "output" folder, named like
-"myvideo_clean.mp4".
+Cleaned files appear in the "output" folder under their ORIGINAL
+name ("myvideo.mp4" stays "myvideo.mp4"). Nothing about the file
+looks processed - platforms read the upload file name as text
+(YouTube even uses it as the default video title).
 
 TIP: you can also drag files directly onto START_WINDOWS.BAT.
 
@@ -104,6 +110,24 @@ even the paid cleaners only "sometimes work". If a cleaned file
 scans CLEAN in option [5] but still gets tagged, the platform is
 judging the CONTENT itself, not the file - there is nothing left
 inside the file to remove.
+
+
+STILL TAGGED AFTER CLEANING? (checklist, in this order)
+-------------------------------------------------------
+1. Your own disclosure answers. YouTube Studio asks "does this
+   video contain altered/synthetic content?" - if that was ever
+   answered YES, the label stays. Change it in YouTube Studio ->
+   Content -> your video -> Altered content. Instagram also
+   remembers an AI disclosure you accepted while posting.
+2. The file NAME, title, description, tags and hashtags. YouTube
+   uses the file name as the default title and scans your text.
+   Do not upload "myvideo_clean.mp4". Do not write #ai #sora
+   in the caption of a video you want unlabeled.
+3. Invisible watermarks inside the pixels (SynthID) and the
+   platform's own AI models - see "FAST or DEEP?" above. Nothing
+   is left inside the file to remove at that point.
+4. If the same video was posted before (by you or anyone), the
+   platform can re-label it by content fingerprint matching.
 
 
 GOOD TO KNOW

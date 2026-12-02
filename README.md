@@ -29,8 +29,8 @@ Paid "metadata cleaner" websites charge a subscription, impose file-size limits,
 
 ## Features
 
-- **FAST mode (remux)** — re-writes the container in seconds with zero quality loss (no re-encoding) and drops every metadata track: C2PA/`JUMBF`/`uuid` boxes, XMP, EXIF, chapters, tool names, creation time.
-- **DEEP mode (re-encode)** — full re-encode (H.264 CRF 17, visually identical) that also destroys data hidden **inside the video stream itself**. Use it when a platform still tags a FAST-cleaned file.
+- **FAST mode (remux)** — re-writes the container in seconds with zero quality loss (no re-encoding) and drops every metadata track: C2PA/`JUMBF`/`uuid` boxes, XMP, EXIF, chapters, tool names, creation time — plus every SEI data unit in the video stream (encoder fingerprints like `x264 - core …`, in-band provenance).
+- **DEEP mode (re-encode)** — full re-encode (H.264 CRF 17, visually identical) that also destroys data hidden **inside the video stream itself**, with SEI units stripped and every encoder fingerprint removed. Use it when a platform still tags a FAST-cleaned file.
 - **Automatic verification** — every output file is re-scanned before being marked done. You get a per-file verdict: `CLEAN`, `UNCONFIRMED` or `NOT CLEAN` (with a recommendation to run DEEP).
 - **Local drag-and-drop web UI** — open `http://127.0.0.1:8765` in your browser, drop files, watch live progress, download files individually or as a ZIP. Mobile-friendly.
 - **Watch mode** — leave it running; anything you copy into the `input/` folder is cleaned automatically.
@@ -93,15 +93,15 @@ python ai_metadata_cleaner.py --files video.mp4 photo.jpg
 python ai_metadata_cleaner.py --check video.mp4        # report only, no changes
 ```
 
-Cleaned files are written to `output/` as `yourfile_clean.mp4` (the originals are never touched). DEEP video output is always `.mp4` — the most upload-friendly container.
+Cleaned files are written to `output/` **under their original file name** — `yourfile.mp4` stays `yourfile.mp4` (v1.2; the original is never touched, and the output never looks "processed", because platforms read the upload file name as text — YouTube even uses it as the default video title). DEEP video output is always `.mp4` — the most upload-friendly container.
 
 ## How it works (for researchers and the curious)
 
 - **Detection** streams the raw file bytes looking for C2PA structures (`JUMBF`/`jumbf` boxes per ISO 19566-5, `urn:c2pa` URNs, `Content Credentials` strings) and any XMP packet (`x:xmpmeta` / `adobe:ns:meta/` — the main carrier for Content Credentials and AI tool names in images), walks the top-level ISO-BMFF boxes of MP4/MOV files to count `uuid` boxes (where C2PA manifests live), reads container tags with `ffprobe` looking for AI tool names (Sora, Veo, Firefly, Runway, Kling, …), and reads image EXIF/XMP via Pillow. You can read the exact marker lists in [`ai_metadata_cleaner.py`](ai_metadata_cleaner.py) — everything is in one readable file.
-- **FAST** uses `ffmpeg` stream-copy remuxing (`-c copy -map_metadata -1 -map_chapters -1 -sn -dn`): the video and audio bits are untouched (bit-identical, zero quality loss) while every metadata track, unknown box and provenance payload is dropped.
-- **DEEP** re-encodes with `libx264 -crf 17` and bit-exact flags, which also wipes any data steganographically hidden inside the pixel stream.
+- **FAST** uses `ffmpeg` stream-copy remuxing (`-c copy -map_metadata -1 -map_chapters -1 -sn -dn` plus `filter_units` SEI stripping): the video and audio bits are untouched (bit-identical, zero quality loss — verified frame-by-frame with CRC comparison) while every metadata track, unknown box, provenance payload and in-band SEI unit is dropped.
+- **DEEP** re-encodes with `libx264 -crf 17` and bit-exact flags, then remuxes the result — the final file contains no `Lavc`/`Lavf`/`x264` strings, no encoder tag in `stsd`, and no SEI units at all. This also wipes any data steganographically hidden inside the pixel stream.
 - **Verification** re-runs the full detection scan on every output file — a file only reports `CLEAN` when it re-scans clean.
-- The repo includes an end-to-end [smoke test](tests/ci_smoke_test.py) that builds a sample video, injects a fake C2PA `uuid` box, confirms it is detected, FAST-cleans it, and asserts the output re-scans `CLEAN` with identical duration. It also injects a pure XMP packet (no C2PA strings at all) into a JPEG and proves it is detected and removed. It runs on Windows, macOS and Linux in [CI](.github/workflows/ci.yml).
+- The repo includes an end-to-end [smoke test](tests/ci_smoke_test.py) that builds a sample video, injects a fake C2PA `uuid` box, confirms it is detected, FAST-cleans it, and asserts the output re-scans `CLEAN` with identical duration. It also injects a pure XMP packet (no C2PA strings at all) into a JPEG and proves it is detected and removed. It also asserts the v1.2 guarantees: outputs keep their original file names, and carry no SEI units and no encoder tags. It runs on Windows, macOS and Linux in [CI](.github/workflows/ci.yml).
 
 Further reading: [C2PA specification](https://c2pa.org/specifications/) · [Content Credentials](https://contentcredentials.org/) · [JUMBF / ISO 19566-5](https://www.iso.org/standard/83037.html)
 
@@ -124,13 +124,22 @@ Further reading: [C2PA specification](https://c2pa.org/specifications/) · [Cont
 
 If a file scans `CLEAN` with `--check` but still gets labeled, it is (b) or (c) — the platform is judging the content itself, not the file. That is exactly why paid cleaners only "sometimes work", and this project will not pretend otherwise: it is a metadata cleaner, and it deliberately does not attempt to defeat in-pixel provenance watermarks or platform classifiers.
 
+## Field report: a DEEP-cleaned file that was still labeled
+
+We forensic-scanned a real DEEP-cleaned upload that still got the AI label on both Instagram and YouTube. The file was provably empty: zero C2PA/`JUMBF`/`uuid`/XMP markers in the whole file, zero metadata tags, no trailing data — but it still carried two encoder fingerprints (an `x264` options SEI and the `Lavc libx264` compressor name), which v1.1 left behind and v1.2 now removes. Even with those gone, the label can persist — because it was never coming from the file at all. When that happens to you, check these, in this order:
+
+1. **Your own disclosure answers.** YouTube Studio asks *"Does this video contain altered or synthetic content?"* — if that was ever answered **yes** for this upload, the label stays until you change it (**YouTube Studio → Content → your video → Altered content**). Instagram similarly remembers an "AI" disclosure accepted while posting.
+2. **File name, title, description, tags, hashtags.** YouTube uses the upload file name as the default title, and the text you write is scanned for disclosure-relevant words. Don't upload `clip_clean.mp4`; don't put `#ai #sora #midjourney` in the caption of a video you don't want labeled. (This is why v1.2 keeps output file names original.)
+3. **In-pixel watermarks (SynthID-class) and platform classifiers** — triggers (b) and (c) in the table above. You can confirm a SynthID watermark by scanning the file with Google's [SynthID Detector](https://deepmind.google/models/synthid/); if it is present, it survives every re-encode by design.
+4. **Content memory.** If the same or near-identical video was uploaded before — by you or by anyone — the platform can re-apply the label by perceptual fingerprint matching, regardless of what is inside the file.
+
 ## FAQ
 
 **Does it work with Sora / Veo / Kling / Runway / Midjourney / Firefly / DALL·E / Flux files?**
 Yes — all of these embed C2PA / Content Credentials or XMP metadata, and that is exactly what this tool detects and removes, regardless of which tool made the file.
 
 **Will this 100% remove the "AI info" label?**
-It removes 100% of the embedded metadata, and that covers the normal case. Two things no file-level tool can control: Google **SynthID** watermarks burned into the pixels/audio of Veo / Imagen / Flow exports, and the platforms' own AI classifiers that judge the visible content. If your cleaned file scans `CLEAN` and is still labeled, one of those two is the reason — see the honest limitation above. No tool can honestly promise more.
+It removes 100% of the embedded metadata, and that covers the normal case. Two things no file-level tool can control: Google **SynthID** watermarks burned into the pixels/audio of Veo / Imagen / Flow exports, and the platforms' own AI classifiers that judge the visible content. If your cleaned file scans `CLEAN` and is still labeled, one of those two is the reason — see the honest limitation above and the field report below it. No tool can honestly promise more.
 
 **Is my data uploaded anywhere?**
 No. The tool never makes a network request. The web UI is served from `127.0.0.1` (your own machine only). Compare that with paid cleaners, where your unreleased creative work passes through their servers.

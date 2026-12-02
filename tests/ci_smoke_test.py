@@ -15,6 +15,7 @@ Exit code 0 = all good.  Run:  python tests/ci_smoke_test.py
 No real AI files needed - the fake markers are the same bytes the real
 C2PA standard uses (JUMBF boxes / urn:c2pa URNs).
 """
+import json
 import shutil
 import struct
 import subprocess
@@ -65,6 +66,30 @@ def ffprobe_duration(path):
                         "format=duration", "-of", "csv=p=0", str(path)],
                        capture_output=True, text=True)
     return float(r.stdout.strip())
+
+
+def nal_census(path):
+    """H.264 NAL unit type census of a video file (SEI = type 6)."""
+    raw_path = WORK / "_nal.h264"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(path), "-map",
+                    "0:v:0", "-c", "copy", "-bsf:v", "h264_mp4toannexb",
+                    str(raw_path)], check=True, capture_output=True)
+    raw = raw_path.read_bytes()
+    census = {}
+    i = 0
+    while i < len(raw) - 3:
+        j = raw.find(b"\x00\x00\x01", i)
+        if j == -1:
+            break
+        k = raw.find(b"\x00\x00\x01", j + 3)
+        if k == -1:
+            k = len(raw)
+        payload = raw[j + 3:k]
+        if payload:
+            t = payload[0] & 0x1F
+            census[t] = census.get(t, 0) + 1
+        i = k if k > j else j + 3
+    return census
 
 
 def make_dirty_video(path: Path):
@@ -124,7 +149,7 @@ def main():
 
     # ---- FAST mode -------------------------------------------------------
     out = run_tool("--mode", "fast", "--input", samples, "--output", out_fast)
-    v_clean = out_fast / "clip_clean.mp4"
+    v_clean = out_fast / "clip.mp4"        # v1.2: outputs keep original names
     assert v_clean.is_file(), "FAST output video missing:\n" + out
     assert status_of(v_clean) == "CLEAN", "FAST output still dirty:\n" + out
     d0, d1 = ffprobe_duration(video), ffprobe_duration(v_clean)
@@ -133,23 +158,39 @@ def main():
     print(f"[ok] FAST clean: video re-scans CLEAN, duration kept "
           f"({d0:.2f}s -> {d1:.2f}s)")
     if HAVE_PIL:
-        p_clean = out_fast / "photo_clean.jpg"
+        p_clean = out_fast / "photo.jpg"
         assert p_clean.is_file(), "FAST output image missing:\n" + out
         assert status_of(p_clean) == "CLEAN", "FAST image still dirty"
         print("[ok] FAST clean: image re-scans CLEAN")
-        p2_clean = out_fast / "photo2_clean.jpg"
+        p2_clean = out_fast / "photo2.jpg"
         assert p2_clean.is_file(), "FAST output image 2 missing:\n" + out
         assert status_of(p2_clean) == "CLEAN", "FAST image 2 still dirty"
         print("[ok] FAST clean: pure-XMP image re-scans CLEAN")
 
     # ---- DEEP mode (re-encode path) --------------------------------------
     run_tool("--mode", "deep", "--input", samples, "--output", out_deep)
-    v_deep = next(out_deep.glob("clip_clean*.mp4"), None)
-    assert v_deep is not None, "DEEP output video missing"
+    v_deep = out_deep / "clip.mp4"
+    assert v_deep.is_file(), "DEEP output video missing"
     assert status_of(v_deep) == "CLEAN", "DEEP output still dirty"
     d2 = ffprobe_duration(v_deep)
     assert abs(d0 - d2) < 0.2, f"DEEP duration changed: {d0:.3f}s -> {d2:.3f}s"
     print(f"[ok] DEEP clean: video re-scans CLEAN ({d2:.2f}s)")
+
+    # ---- v1.2: original names + no in-stream fingerprints --------------
+    assert v_clean.name == "clip.mp4", f"output file was renamed: {v_clean.name}"
+    nals = nal_census(v_clean)
+    assert nals.get(6, 0) == 0, f"SEI units survived FAST remux: {nals}"
+    nals_d = nal_census(v_deep)
+    assert nals_d.get(6, 0) == 0, f"SEI units survived DEEP encode: {nals_d}"
+    print("[ok] v1.2: outputs keep their original file name")
+    print("[ok] v1.2: no SEI units in FAST or DEEP outputs")
+    r = subprocess.run(["ffprobe", "-v", "error", "-print_format", "json",
+                        "-show_streams", str(v_deep)], capture_output=True,
+                       text=True)
+    for st in json.loads(r.stdout or "{}").get("streams", []):
+        enc = (st.get("tags") or {}).get("encoder")
+        assert not enc, f"encoder tag survived: {enc!r}"
+    print("[ok] v1.2: no encoder tag in output streams")
 
     print("\nALL SMOKE TESTS PASSED")
     return 0

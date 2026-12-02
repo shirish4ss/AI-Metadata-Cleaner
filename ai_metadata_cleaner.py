@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AI METADATA CLEANER v1.1
+AI METADATA CLEANER v1.2
 ========================
 Removes the hidden C2PA / "Content Credentials" data and other AI-related
 metadata that make Instagram, Facebook, YouTube and Pinterest show the
@@ -11,12 +11,17 @@ metadata that make Instagram, Facebook, YouTube and Pinterest show the
 Two cleaning strengths:
 
   FAST  - remuxes the file and drops every metadata track: C2PA boxes,
-          uuid boxes, XMP, EXIF, chapters, tool names, creation time.
+          uuid boxes, XMP, EXIF, chapters, tool names, creation time,
+          plus every SEI data unit inside the video stream (encoder
+          fingerprints and in-band provenance).
           Seconds of work, ZERO quality loss (no re-encoding).
 
   DEEP  - re-encodes the file (H.264 CRF 17, visually identical), which
           also destroys data hidden INSIDE the video stream itself.
           Use this when a platform still tags the FAST output.
+
+Outputs keep the ORIGINAL file name (v1.2): platforms read the upload
+file name as text, so a cleaned file must not look "processed".
 
 Usage:
   python ai_metadata_cleaner.py                  -> interactive menu
@@ -46,7 +51,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
-VERSION = "1.1"
+VERSION = "1.2"
 
 # Be safe on old Windows consoles that cannot print some characters.
 try:
@@ -317,19 +322,80 @@ def run_ffmpeg(args):
     return r.returncode == 0, (r.stderr or "").strip()[-500:]
 
 
+# SEI data units (Supplemental Enhancement Information) are optional
+# in-band metadata: encoder fingerprints ("x264 - core 164 ..."), and
+# occasionally provenance payloads. H.264 SEI = NAL type 6; HEVC = 39/40.
+SEI_BSF = {"h264": "filter_units=remove_types=6",
+           "hevc": "filter_units=remove_types=39,40"}
+
+
+def video_stream_profile(path):
+    """(codec_name, has_closed_captions) of the first video stream."""
+    if not FFPROBE:
+        return None, False
+    try:
+        r = subprocess.run([FFPROBE, "-v", "error", "-print_format", "json",
+                            "-show_streams", str(path)],
+                           capture_output=True, text=True, timeout=180)
+        for st in json.loads(r.stdout or "{}").get("streams", []):
+            if st.get("codec_type") == "video":
+                cc = st.get("closed_captions") in (1, True, "1", "true")
+                return st.get("codec_name"), cc
+    except Exception:
+        pass
+    return None, False
+
+
 def clean_video(src: Path, dst: Path, deep: bool):
     if not FFMPEG:
         return False, "FFmpeg not found - open README.txt, setup step 2"
+    if deep:
+        # v1.2 two-step deep clean:
+        #   1. re-encode to a temp file (destroys data hidden in the
+        #      stream; SEI units are stripped during the encode)
+        #   2. remux the temp file -> the final output. A remux does not
+        #      write the compressorname field ("Lavc libx264") that the
+        #      muxer puts into stsd on every encode, so the final file
+        #      carries no encoder fingerprint at all.
+        tmp = dst.with_name("." + dst.stem + "_tmp.mp4")
+        args = ["-i", str(src),
+                "-map", "0:V", "-map", "0:a?", "-sn", "-dn",
+                "-map_metadata", "-1", "-map_chapters", "-1",
+                "-c:v", "libx264", "-preset", "medium", "-crf", "17",
+                "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-b:a", "192k",
+                "-flags", "+bitexact",
+                "-bsf:v", SEI_BSF["h264"],
+                str(tmp)]
+        ok, err = run_ffmpeg(args)
+        if not ok:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+            return False, err
+        final = ["-i", str(tmp), "-map", "0", "-c", "copy", "-sn", "-dn",
+                 "-map_metadata", "-1", "-map_chapters", "-1",
+                 "-fflags", "+bitexact"]
+        if dst.suffix.lower() in MP4_FAMILY:
+            final += ["-movflags", "+faststart"]
+        final.append(str(dst))
+        ok, err = run_ffmpeg(final)
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        return ok, err
     args = ["-i", str(src),
             "-map", "0:V", "-map", "0:a?", "-sn", "-dn",
-            "-map_metadata", "-1", "-map_chapters", "-1"]
-    if deep:
-        args += ["-c:v", "libx264", "-preset", "medium", "-crf", "17",
-                 "-pix_fmt", "yuv420p",
-                 "-c:a", "aac", "-b:a", "192k",
-                 "-flags", "+bitexact"]
-    else:
-        args += ["-c", "copy"]
+            "-map_metadata", "-1", "-map_chapters", "-1",
+            "-c", "copy"]
+    # v1.2: strip SEI units during the remux (bit-identical video, minus
+    # in-band fingerprints). Closed captions live in SEI, so they are
+    # kept whenever the stream actually carries them.
+    codec, has_cc = video_stream_profile(src)
+    if not has_cc and codec in SEI_BSF:
+        args += ["-bsf:v", SEI_BSF[codec]]
     args += ["-fflags", "+bitexact"]
     if dst.suffix.lower() in MP4_FAMILY:
         args += ["-movflags", "+faststart"]
@@ -387,15 +453,16 @@ def clean_image(src: Path, dst: Path, deep: bool):
 
 
 def cleaned_name(src: Path, kind: str, deep: bool) -> str:
+    # v1.2: keep the ORIGINAL file name. Platforms ingest the upload file
+    # name as text (YouTube even uses it as the default video title), so
+    # the output must not carry a "processed" marker such as "_clean".
+    # Collisions are handled by unique_path() -> "name (2).ext".
     ext = src.suffix.lower()
     if kind == "video" and deep:
         ext = ".mp4"      # deep always writes the most upload-friendly mp4
     if kind == "audio" and deep:
         ext = ".mp3"
-    stem = src.stem
-    if not stem.lower().endswith("_clean"):
-        stem += "_clean"
-    return stem + ext
+    return src.stem + ext
 
 
 def unique_path(p: Path) -> Path:
